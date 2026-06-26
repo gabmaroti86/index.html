@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MEL Flight Board — Departures & Arrivals</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --void:#070B12; --panel:#0E1722; --panel-2:#0B131D;
+    --line:#1C2A3A; --line-soft:#16212E;
+    --phosphor:#34E2C4; --amber:#FFB23E; --danger:#FF5C6A;
+    --steel:#6B8299; --bone:#DCE6EF;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    background:radial-gradient(1200px 600px at 70% -10%, #0c1b27 0%, transparent 60%), var(--void);
+    color:var(--bone);
+    font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+  .app{display:flex;flex-direction:column;min-height:100dvh;max-width:1100px;margin:0 auto}
+
+  /* header */
+  header{display:flex;align-items:center;gap:16px;padding:12px 16px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel),var(--panel-2));position:sticky;top:0;z-index:5}
+  .ident{display:flex;align-items:baseline;gap:10px}
+  .ident .iata{font-family:"Oswald";font-weight:600;font-size:30px;line-height:1;letter-spacing:.04em}
+  .ident .meta b{font-family:"Oswald";font-weight:500;font-size:12px;letter-spacing:.18em;color:var(--phosphor);display:block}
+  .ident .meta span{font-size:11px;color:var(--steel)}
+  .badge{font-family:"Oswald";font-size:10px;letter-spacing:.14em;padding:4px 9px;border-radius:5px;
+    border:1px solid var(--amber);color:var(--amber);white-space:nowrap}
+  .badge.live{border-color:var(--phosphor);color:var(--phosphor)}
+  .clock{margin-left:auto;text-align:right}
+  .clock .t{font-family:"JetBrains Mono";font-size:22px;font-weight:500}
+  .clock .d{font-size:11px;color:var(--steel);letter-spacing:.06em}
+
+  /* controls */
+  .controls{display:flex;flex-direction:column;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line);
+    background:var(--panel-2);position:sticky;top:65px;z-index:4}
+  .row1{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#0a121b}
+  .seg button{appearance:none;border:0;background:transparent;color:var(--steel);
+    font-family:"Oswald";font-size:14px;letter-spacing:.1em;text-transform:uppercase;
+    padding:10px 20px;cursor:pointer;border-right:1px solid var(--line);min-height:42px;display:flex;align-items:center;gap:8px}
+  .seg button:last-child{border-right:0}
+  .seg button .ar{font-size:15px}
+  .seg button[aria-pressed="true"]{color:var(--void);background:var(--amber)}
+  .seg button[data-k="arr"][aria-pressed="true"]{background:var(--phosphor)}
+  .seg button[data-k="both"][aria-pressed="true"]{background:var(--bone)}
+
+  .fl .al .dt{display:inline-block;font-family:"Oswald";font-size:9px;font-weight:600;letter-spacing:.1em;
+    padding:1px 5px;border-radius:3px;margin-right:6px;vertical-align:1px}
+  .dt.dep{background:rgba(255,178,62,.16);color:var(--amber)}
+  .dt.arr{background:rgba(52,226,196,.16);color:var(--phosphor)}
+  .rego{color:var(--steel);cursor:pointer;border-bottom:1px dashed #2b3f52}
+  .rego:hover{color:var(--phosphor);border-color:var(--phosphor)}
+  .rows.both .row.dir-dep{box-shadow:inset 3px 0 0 var(--amber)}
+  .rows.both .row.dir-arr{box-shadow:inset 3px 0 0 var(--phosphor)}
+
+  .search{position:relative;flex:1 1 180px;min-width:140px}
+  .search input{width:100%;background:#0a121b;border:1px solid var(--line);border-radius:8px;color:var(--bone);
+    padding:10px 12px 10px 34px;font-family:"JetBrains Mono";font-size:13px;min-height:42px}
+  .search input::placeholder{color:#3f566c}
+  .search input:focus{outline:none;border-color:var(--phosphor)}
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:#3f566c}
+
+  .row2{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .chip{appearance:none;border:1px solid var(--line);background:#0a121b;color:var(--steel);
+    font-family:"Oswald";font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+    padding:7px 13px;border-radius:20px;cursor:pointer;min-height:34px}
+  .chip[aria-pressed="true"]{background:#152634;color:var(--bone);border-color:var(--phosphor)}
+  .chip.lbl{cursor:default;border:0;color:#41566b;padding-left:0;letter-spacing:.16em}
+  .grow{flex:1}
+  .count{font-family:"JetBrains Mono";font-size:11px;color:var(--steel)}
+
+  /* board head + rows */
+  .head{display:grid;grid-template-columns:96px 1fr 132px 56px 118px;gap:10px;
+    padding:9px 16px;border-bottom:1px solid var(--line);
+    font-family:"Oswald";font-size:10px;letter-spacing:.16em;color:var(--steel);text-transform:uppercase}
+  .head span:nth-child(4){text-align:center}
+  .head span:nth-child(5){text-align:right}
+
+  .rows{display:flex;flex-direction:column}
+  .row{display:grid;grid-template-columns:96px 1fr 132px 56px 118px;gap:10px;align-items:center;
+    padding:13px 16px;border-bottom:1px solid var(--line-soft)}
+  .row:hover{background:#101d29}
+
+  .time .sch{font-family:"JetBrains Mono";font-size:17px;font-weight:700;color:var(--bone);line-height:1.05}
+  .time .est{font-family:"JetBrains Mono";font-size:11px;margin-top:2px}
+  .time .est.late{color:var(--amber)} .time .est.bad{color:var(--danger)} .time .est.ok{color:var(--steel)}
+  .time .eta{font-family:"JetBrains Mono";font-size:11px;color:var(--steel);margin-top:3px}
+  .time .eta.soon{color:var(--phosphor)}
+  .wc-eta{display:block;font-family:"JetBrains Mono";font-size:10px;color:var(--steel);font-weight:400;letter-spacing:0;margin-top:1px}
+
+  .fl .no{font-family:"JetBrains Mono";font-weight:700;font-size:15px;color:var(--bone)}
+  .fl .al{font-size:11px;color:var(--steel);margin-top:2px}
+  .city{font-size:14px;color:var(--bone)}
+  .city small{display:block;color:var(--steel);font-size:11px;margin-top:2px}
+
+  .gate{text-align:center}
+  .gate b{font-family:"JetBrains Mono";font-size:15px;color:var(--bone)}
+  .gate small{display:block;font-size:9px;color:#41566b;letter-spacing:.08em;margin-top:1px}
+
+  .status{jus
